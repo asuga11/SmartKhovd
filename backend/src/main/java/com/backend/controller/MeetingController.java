@@ -58,6 +58,11 @@ public class MeetingController {
         return ApiResponse.ok(meetings.list(AuthUtils.currentUserId(), workspaceId));
     }
 
+    @GetMapping("/participant-options")
+    public ApiResponse<ParticipantOptions> participantOptions(@PathVariable Long workspaceId) {
+        return ApiResponse.ok(meetings.participantOptions(AuthUtils.currentUserId(), workspaceId));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<Meeting> get(@PathVariable Long workspaceId, @PathVariable Long id) {
         return ApiResponse.ok(meetings.get(AuthUtils.currentUserId(), workspaceId, id));

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -180,12 +181,13 @@ public class NotificationService {
     }
 
     @Transactional
-    public void meetingCreated(Long tenantId, Long organizerId, Long meetingId, String title) {
-        var recipients = jdbc.query("""
+    public void meetingCreated(Long tenantId, Long organizerId, Long meetingId, String title, Set<Long> participants) {
+        var recipients = participants != null ? participants : jdbc.query("""
                 SELECT user_id FROM iam_memberships WHERE tenant_id=? AND user_id<>? AND status='ACTIVE'
                   AND (expires_at IS NULL OR expires_at>=CURRENT_DATE)
                 """, (rs, row) -> rs.getLong(1), tenantId, organizerId);
         for (Long recipient : recipients) {
+            if (recipient.equals(organizerId)) continue;
             create(tenantId, recipient, "meeting-created:" + meetingId, "MEETING_CREATED", "MEETING", meetingId,
                     "Шинэ хурал товлогдлоо", title);
         }

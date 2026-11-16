@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../services/apiClient.js'
 import { Icon } from '../../components/ui/index.jsx'
+import MultiAssigneeSelect from '../../components/jobs/MultiAssigneeSelect.jsx'
 import { formatDisplayDate } from '../../utils/dates.js'
 import MeetingMinutes from './MeetingMinutes.jsx'
 import MeetingPolls from './MeetingPolls.jsx'
 
 const formatDate = value => formatDisplayDate(value, true)
+const participantLabels = {
+  legend: 'Хурлын оролцогчид',
+  description: 'Сонгосон хэлтсийн идэвхтэй гишүүдийг оролцогчоор нэмнэ.',
+  searchPlaceholder: 'Нэр, хэлтэс, албан тушаал',
+  total: count => `Сонгосон оролцогчид · ${count}`,
+}
 
 function inputDateTime(value) {
   if (!value) return ''
@@ -28,9 +35,26 @@ function MeetingDetails({ meeting }) {
   </div>
 }
 
-function MeetingForm({ meeting, onSave, onCancel }) {
+function MeetingForm({ workspaceId, meeting, onSave, onCancel }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [options, setOptions] = useState({})
+  const [attempt, setAttempt] = useState(0)
+  const [participantIds, setParticipantIds] = useState(() => (meeting?.participants ?? []).map(person => person.id))
+  const [departmentIds, setDepartmentIds] = useState([])
+  const [participantsChanged, setParticipantsChanged] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    api.meetingParticipantOptions(workspaceId)
+      .then(data => { if (active) setOptions({ data }) })
+      .catch(() => { if (active) setOptions({ error: true }) })
+    return () => { active = false }
+  }, [workspaceId, attempt])
+
+  const members = options.data?.members ?? []
+  const availableIds = new Set(members.map(person => person.id))
+  const previousParticipants = meeting?.participants?.filter(person => !availableIds.has(person.id)) ?? []
 
   const submit = async event => {
     event.preventDefault()
@@ -45,7 +69,10 @@ function MeetingForm({ meeting, onSave, onCancel }) {
     setError('')
     setSaving(true)
     try {
-      await onSave({ title, startsAt: startsAt.toISOString(), location: form.get('location').trim(), agenda: form.get('agenda').trim() })
+      await onSave({
+        title, startsAt: startsAt.toISOString(), location: form.get('location').trim(), agenda: form.get('agenda').trim(),
+        ...(participantsChanged && { participantIds, participantDepartmentIds: departmentIds }),
+      })
     } catch (e) {
       setError(e.message)
       setSaving(false)
@@ -72,6 +99,21 @@ function MeetingForm({ meeting, onSave, onCancel }) {
         <textarea className="input" name="agenda" maxLength={4000} defaultValue={meeting?.agenda} />
       </label>
     </fieldset>
+    {options.error && <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm text-red-700">Оролцогчдын жагсаалт ачаалсангүй.</p>
+      <button type="button" className="btn-ghost" disabled={saving} onClick={() => { setOptions({}); setAttempt(value => value + 1) }}>Дахин ачаалах</button>
+    </div>}
+    {!options.data && !options.error && <p role="status" className="text-sm text-slate-500">Оролцогчдын жагсаалт ачаалж байна…</p>}
+    {options.data && <MultiAssigneeSelect
+      users={[...members, ...previousParticipants]}
+      departments={options.data.departments}
+      selectedUserIds={participantIds}
+      selectedDepartmentIds={departmentIds}
+      onUsersChange={ids => { setParticipantIds(ids); setParticipantsChanged(true) }}
+      onDepartmentsChange={ids => { setDepartmentIds(ids); setParticipantsChanged(true) }}
+      labels={participantLabels}
+      disabled={saving}
+    />}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <button className="btn" type="submit" disabled={saving}>{saving ? 'Хадгалж байна…' : 'Хадгалах'}</button>
@@ -251,7 +293,7 @@ export default function MeetingsPage({ workspaceId, canManage, userId, onEditing
     if (!editingMinutes.current || window.confirm('Хадгалаагүй тэмдэглэл байна. Энэ хэсгээс гарах уу?')) action()
   }
 
-  if (formOpen) return <MeetingForm meeting={selected} onSave={save} onCancel={() => setFormOpen(false)} />
+  if (formOpen) return <MeetingForm workspaceId={workspaceId} meeting={selected} onSave={save} onCancel={() => setFormOpen(false)} />
   if (selected) return <div className="space-y-4">
     <div className="flex flex-wrap justify-between gap-2">
       <button type="button" className="btn-ghost" onClick={() => leaveMeetingDetails(() => setSelectedId(null))}>Бүх хурал</button>
@@ -259,6 +301,14 @@ export default function MeetingsPage({ workspaceId, canManage, userId, onEditing
     </div>
     <section className="card space-y-3">
       <MeetingDetails meeting={selected} />
+      <div className="border-t border-divider pt-3">
+        <h3 className="text-sm font-semibold">Хурлын оролцогчид{selected.participants?.length > 0 && ` (${selected.participants.length})`}</h3>
+        {selected.participants?.length > 0
+          ? <ul className="mt-2 grid gap-x-4 gap-y-1 text-sm text-slate-700 sm:grid-cols-2">
+            {selected.participants.map(person => <li key={person.id} className="break-words">{person.fullName}</li>)}
+          </ul>
+          : <p className="mt-1 text-sm text-slate-500">Оролцогч томилоогүй байна.</p>}
+      </div>
       {selected.checkedInAt && <p className="text-sm font-medium text-emerald-700">Ирц бүртгэгдсэн · {formatDate(selected.checkedInAt)}</p>}
     </section>
     {canManage && <AttendancePanel key={selected.id} workspaceId={workspaceId} meeting={selected} onChange={apply} />}

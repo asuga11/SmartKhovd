@@ -359,6 +359,7 @@ export const api = {
   meetings: id => req(`/workspaces/${id}/meetings`),
   meeting: (id, meetingId) => req(`/workspaces/${id}/meetings/${meetingId}`),
   createMeeting: (id, body) => req(`/workspaces/${id}/meetings`, { method: 'POST', body }),
+  meetingParticipantOptions: id => req(`/workspaces/${id}/meetings/participant-options`),
   updateMeeting: (id, meetingId, body) => req(`/workspaces/${id}/meetings/${meetingId}`, { method: 'PUT', body }),
   meetingMinutes: (id, meetingId) => req(`/workspaces/${id}/meetings/${meetingId}/minutes`),
   assignMeetingRecorder: (id, meetingId, userId, revision) => req(`/workspaces/${id}/meetings/${meetingId}/minutes/recorder`, { method: 'PUT', body: { userId, revision } }),

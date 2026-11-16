@@ -14,10 +14,21 @@ public final class MeetingDtos {
     public record Details(@NotBlank @Size(max = 150) String title,
                           @Size(max = 200) String location,
                           @Size(max = 4000) String agenda,
-                          @NotNull Instant startsAt) {}
+                          @NotNull Instant startsAt,
+                          List<@NotNull @Positive Long> participantIds,
+                          List<@NotNull @Positive Long> participantDepartmentIds) {}
 
     public record Meeting(Long id, String title, String location, String agenda,
-                          Instant startsAt, Instant attendanceUntil, Instant checkedInAt, Long minutesRecorderId) {}
+                          Instant startsAt, Instant attendanceUntil, Instant checkedInAt, Long minutesRecorderId,
+                          List<Participant> participants) {}
+
+    public record Participant(Long id, String fullName) {}
+
+    public record ParticipantOption(Long id, String fullName, Long departmentId, String departmentName, String position) {}
+
+    public record DepartmentOption(Long id, String name) {}
+
+    public record ParticipantOptions(List<ParticipantOption> members, List<DepartmentOption> departments) {}
 
     public record AttendanceWindow(@NotNull @Min(5) @Max(720) Integer minutes) {}
 

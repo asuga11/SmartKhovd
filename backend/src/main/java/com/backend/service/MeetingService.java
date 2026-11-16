@@ -18,6 +18,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -46,14 +47,36 @@ public class MeetingService {
         return jdbc.query(MEETING_QUERY + " ORDER BY m.starts_at DESC,m.id DESC", MeetingService::mapMeeting, actor, tenant);
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Meeting get(Long actor, Long tenant, Long id) {
         requireMember(actor, tenant);
         return getMeeting(actor, tenant, id);
     }
 
+    public ParticipantOptions participantOptions(Long actor, Long tenant) {
+        requireManager(actor, tenant);
+        return participantOptions(tenant);
+    }
+
+    private ParticipantOptions participantOptions(Long tenant) {
+        var departments = modules.enabledFeatureCodes(tenant).contains("DEPARTMENTS")
+                ? jdbc.query("SELECT id,name FROM org_departments WHERE tenant_id=? AND is_active=TRUE ORDER BY name,id",
+                    (rs, row) -> new DepartmentOption(rs.getLong("id"), rs.getString("name")), tenant)
+                : List.<DepartmentOption>of();
+        boolean showDepartments = !departments.isEmpty();
+        var members = workspaces.listActiveMembers(tenant).stream()
+                .map(member -> new ParticipantOption(member.userId(),
+                        member.fullName() == null || member.fullName().isBlank() ? member.username() : member.fullName(),
+                        showDepartments ? member.departmentId() : null,
+                        showDepartments ? member.departmentName() : null, member.position()))
+                .toList();
+        return new ParticipantOptions(members, departments);
+    }
+
     @Transactional
     public Meeting create(Long actor, Long tenant, Details details) {
         requireManager(actor, tenant);
+        var participants = resolveParticipants(tenant, details, Set.of());
         var key = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             var statement = connection.prepareStatement(
@@ -66,17 +89,61 @@ public class MeetingService {
             return statement;
         }, key);
         long meetingId = key.getKey().longValue();
-        notifications.meetingCreated(tenant, actor, meetingId, details.title().strip());
+        insertParticipants(meetingId, participants);
+        notifications.meetingCreated(tenant, actor, meetingId, details.title().strip(),
+                participants.isEmpty() ? null : participants);
         return getMeeting(actor, tenant, meetingId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Meeting update(Long actor, Long tenant, Long id, Details details) {
         requireManager(actor, tenant);
         meetingState(tenant, id, true);
         jdbc.update("UPDATE meetings SET title=?,location=?,agenda=?,starts_at=? WHERE tenant_id=? AND id=?",
                 details.title().strip(), text(details.location()), text(details.agenda()), startTime(details), tenant, id);
+        if (details.participantIds() != null || details.participantDepartmentIds() != null) {
+            var current = new LinkedHashSet<>(jdbc.queryForList(
+                    "SELECT user_id FROM meeting_participants WHERE meeting_id=?", Long.class, id));
+            var selected = resolveParticipants(tenant, details, current);
+            if (!current.equals(selected)) {
+                jdbc.update("DELETE FROM meeting_participants WHERE meeting_id=?", id);
+                insertParticipants(id, selected);
+                selected.removeAll(current);
+                notifications.meetingCreated(tenant, actor, id, details.title().strip(), selected);
+            }
+        }
         return getMeeting(actor, tenant, id);
+    }
+
+    private Set<Long> resolveParticipants(Long tenant, Details details, Set<Long> current) {
+        var selected = new LinkedHashSet<Long>();
+        if (details.participantIds() != null) selected.addAll(details.participantIds());
+        var departmentIds = details.participantDepartmentIds() == null
+                ? Set.<Long>of() : new LinkedHashSet<>(details.participantDepartmentIds());
+        if (selected.isEmpty() && departmentIds.isEmpty()) return selected;
+
+        var options = participantOptions(tenant);
+        var eligible = new LinkedHashSet<>(current);
+        options.members().forEach(member -> eligible.add(member.id()));
+        if (!eligible.containsAll(selected)) {
+            throw new ApiException(400, "Оролцогчдыг тухайн нэгжийн идэвхтэй гишүүдээс сонгоно уу.");
+        }
+        var availableDepartments = options.departments().stream().map(DepartmentOption::id).toList();
+        if (!availableDepartments.containsAll(departmentIds)) {
+            throw new ApiException(400, "Тухайн нэгжийн идэвхтэй хэлтсийг сонгоно уу.");
+        }
+        for (Long departmentId : departmentIds) {
+            var members = options.members().stream().filter(member -> departmentId.equals(member.departmentId())).toList();
+            if (members.isEmpty()) throw new ApiException(400, "Сонгосон хэлтэст идэвхтэй гишүүн алга.");
+            members.forEach(member -> selected.add(member.id()));
+        }
+        return selected;
+    }
+
+    private void insertParticipants(Long id, Set<Long> participants) {
+        if (participants.isEmpty()) return;
+        jdbc.batchUpdate("INSERT INTO meeting_participants(meeting_id,user_id) VALUES(?,?)",
+                participants.stream().map(userId -> new Object[]{id, userId}).toList());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -222,7 +289,7 @@ public class MeetingService {
         if (isOpen(state, now)) {
             var meeting = getMeeting(actor, tenant, id);
             return new Meeting(id, meeting.title(), meeting.location(), meeting.agenda(), meeting.startsAt(),
-                    state.until(), meeting.checkedInAt(), state.recorderId());
+                    state.until(), meeting.checkedInAt(), state.recorderId(), meeting.participants());
         }
         jdbc.update("UPDATE meetings SET attendance_token=?,attendance_until=? WHERE tenant_id=? AND id=?",
                 UUID.randomUUID().toString(), utc(now.plus(minutes, ChronoUnit.MINUTES)), tenant, id);
@@ -284,14 +351,22 @@ public class MeetingService {
             checkedInAt = now;
         }
         var meeting = getMeeting(actor, tenant, id);
-        return new Meeting(id, meeting.title(), meeting.location(), meeting.agenda(), meeting.startsAt(), code.until(), checkedInAt, code.recorderId());
+        return new Meeting(id, meeting.title(), meeting.location(), meeting.agenda(), meeting.startsAt(),
+                code.until(), checkedInAt, code.recorderId(), meeting.participants());
     }
 
     private Meeting getMeeting(Long actor, Long tenant, Long id) {
-        return jdbc.query(MEETING_QUERY + " AND m.id=?", rs -> {
+        var meeting = jdbc.query(MEETING_QUERY + " AND m.id=?", rs -> {
             if (!rs.next()) throw new ApiException(404, "Хурал олдсонгүй.");
             return mapMeeting(rs, 0);
         }, actor, tenant, id);
+        var participants = jdbc.query("""
+                SELECT u.id, COALESCE(NULLIF(u.full_name,''),u.username) AS name
+                FROM meeting_participants p JOIN users u ON u.id=p.user_id
+                WHERE p.meeting_id=? ORDER BY name,u.id
+                """, (rs, row) -> new Participant(rs.getLong("id"), rs.getString("name")), id);
+        return new Meeting(id, meeting.title(), meeting.location(), meeting.agenda(), meeting.startsAt(),
+                meeting.attendanceUntil(), meeting.checkedInAt(), meeting.minutesRecorderId(), participants);
     }
 
     private record MeetingState(String token, Instant until, Long recorderId, long revision) {}
@@ -351,7 +426,7 @@ public class MeetingService {
     private static Meeting mapMeeting(ResultSet rs, int row) throws SQLException {
         return new Meeting(rs.getLong("id"), rs.getString("title"), rs.getString("location"), rs.getString("agenda"),
                 instant(rs, "starts_at"), instant(rs, "attendance_until"), instant(rs, "checked_in_at"),
-                rs.getObject("minutes_recorder_id", Long.class));
+                rs.getObject("minutes_recorder_id", Long.class), null);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -145,6 +145,68 @@ class MeetingAttendanceTest {
     }
 
     @Test
+    void managerCanSaveIndividualAndDepartmentParticipantsWithoutDuplicates() throws Exception {
+        var mvc = webAppContextSetup(context).apply(springSecurity()).build();
+        User manager = user(Role.DIRECTOR, "Organizer");
+        User departmentMember = user(Role.WORKER, "Accountant");
+        User directMember = user(Role.WORKER, "Engineer");
+        User unselected = user(Role.WORKER, "Observer");
+        User expired = user(Role.WORKER, "Former accountant");
+        User outsider = user(Role.WORKER, "Outsider");
+        Long workspace = workspaces.createWithoutLogo(manager.getId(), new CreateWorkspaceRequest(
+                "Participant workspace", "ORGANIZATION", null, null, List.of("MEETINGS", "DEPARTMENTS"))).id();
+        jdbc.update("INSERT INTO org_departments(tenant_id,code,name,is_active) VALUES(?,'FIN','Finance',TRUE)", workspace);
+        Long department = jdbc.queryForObject("SELECT id FROM org_departments WHERE tenant_id=? AND code='FIN'", Long.class, workspace);
+        for (User member : List.of(departmentMember, directMember, unselected, expired)) {
+            jdbc.update("""
+                    INSERT INTO iam_memberships(user_id,tenant_id,role,status,work_role,department_id,expires_at)
+                    VALUES(?,?,'ORG_MEMBER','ACTIVE','WORKER',?,?)
+                    """, member.getId(), workspace, List.of(departmentMember, expired).contains(member) ? department : null,
+                    member.equals(expired) ? java.time.LocalDate.of(2000, 1, 1) : null);
+        }
+
+        String base = "/api/v1/workspaces/" + workspace + "/meetings";
+        mvc.perform(get(base + "/participant-options").with(auth(unselected))).andExpect(status().isForbidden());
+        mvc.perform(get(base + "/participant-options").with(auth(manager))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.departments[0].id").value(department))
+                .andExpect(jsonPath("$.data.members.length()").value(4));
+
+        var details = json.createObjectNode().put("title", "Planning").put("startsAt", "2026-11-13T02:00:00Z");
+        details.putArray("participantIds").add(departmentMember.getId()).add(directMember.getId());
+        details.putArray("participantDepartmentIds").add(department);
+        var created = mvc.perform(post(base).with(auth(manager)).contentType("application/json").content(details.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.participants.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(created).path("data").path("id").asLong();
+        String meeting = base + "/" + id;
+        mvc.perform(get(meeting).with(auth(manager))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.participants[0].id").value(departmentMember.getId()))
+                .andExpect(jsonPath("$.data.participants[1].id").value(directMember.getId()));
+        assertEquals(List.of(departmentMember.getId(), directMember.getId()), jdbc.queryForList("""
+                SELECT user_id FROM app_notifications WHERE tenant_id=? AND event_key=? ORDER BY user_id
+                """, Long.class, workspace, "meeting-created:" + id));
+
+        details.remove("participantDepartmentIds");
+        details.putArray("participantIds").add(outsider.getId());
+        mvc.perform(put(meeting).with(auth(manager)).contentType("application/json").content(details.toString()))
+                .andExpect(status().isBadRequest());
+        details.remove("participantIds");
+        mvc.perform(put(meeting).with(auth(manager)).contentType("application/json").content(details.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.participants.length()").value(2));
+
+        details.putArray("participantIds").add(directMember.getId()).add(unselected.getId());
+        mvc.perform(put(meeting).with(auth(manager)).contentType("application/json").content(details.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.participants[0].id").value(directMember.getId()))
+                .andExpect(jsonPath("$.data.participants[1].id").value(unselected.getId()));
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM app_notifications WHERE tenant_id=? AND event_key=?",
+                Integer.class, workspace, "meeting-created:" + id));
+
+        details.putArray("participantIds");
+        mvc.perform(put(meeting).with(auth(manager)).contentType("application/json").content(details.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.participants").isEmpty());
+    }
+
+    @Test
     void managerAssignsRecorderAndOnlyCurrentRecorderCanSaveMinutes() throws Exception {
         var mvc = webAppContextSetup(context).apply(springSecurity()).build();
         User manager = user(Role.DIRECTOR, "Meeting manager");

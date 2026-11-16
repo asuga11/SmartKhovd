@@ -9,7 +9,7 @@ export function assignmentRecipients(users, selectedUserIds, selectedDepartmentI
   return users.filter(user => user.isActive !== false && (direct.has(String(user.id)) || departments.has(String(user.departmentId))))
 }
 
-export default function MultiAssigneeSelect({ users = [], departments = [], selectedUserIds = [], selectedDepartmentIds = [], onUsersChange, onDepartmentsChange, disabled = false }) {
+export default function MultiAssigneeSelect({ users = [], departments = [], selectedUserIds = [], selectedDepartmentIds = [], onUsersChange, onDepartmentsChange, disabled = false, labels = {} }) {
   const [query, setQuery] = useState('')
   const active = users.filter(user => user.isActive !== false)
   const direct = new Set(selectedUserIds.map(String))
@@ -20,8 +20,8 @@ export default function MultiAssigneeSelect({ users = [], departments = [], sele
   const toggle = (values, id, callback) => callback(values.some(value => String(value) === String(id)) ? values.filter(value => String(value) !== String(id)) : [...values, id])
 
   return <fieldset disabled={disabled} className="min-w-0 space-y-4">
-    <legend className="text-sm font-semibold text-ink">Хариуцах хэлтэс, гишүүд</legend>
-    <p className="text-xs leading-5 text-slate-500">Хэлтсээр сонговол одоо байгаа идэвхтэй гишүүдэд нь хариуцуулна. Гишүүн бүр өөрийн явц, дуусалттай тусдаа ажил авна.</p>
+    <legend className="text-sm font-semibold text-ink">{labels.legend ?? 'Хариуцах хэлтэс, гишүүд'}</legend>
+    <p className="text-xs leading-5 text-slate-500">{labels.description ?? 'Хэлтсээр сонговол одоо байгаа идэвхтэй гишүүдэд нь хариуцуулна. Гишүүн бүр өөрийн явц, дуусалттай тусдаа ажил авна.'}</p>
     {departments.length > 0 && <div className="space-y-2">
       <h4 className="text-xs font-semibold text-slate-600">Хэлтсээр сонгох</h4>
       <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-divider bg-white p-2">
@@ -35,7 +35,7 @@ export default function MultiAssigneeSelect({ users = [], departments = [], sele
       </div>
     </div>}
     <label className="block text-xs font-semibold text-slate-600">Гишүүн хайх
-      <input className="input mt-1" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Нэр, утас, хэлтэс, албан тушаал" />
+      <input className="input mt-1" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={labels.searchPlaceholder ?? 'Нэр, утас, хэлтэс, албан тушаал'} />
     </label>
     <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-divider bg-white p-2">
       {matches.map(user => {
@@ -48,7 +48,7 @@ export default function MultiAssigneeSelect({ users = [], departments = [], sele
       {!matches.length && <p className="p-2 text-sm text-slate-500">Хайлтад тохирох гишүүн олдсонгүй.</p>}
     </div>
     <div role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">
-      <p className="font-semibold">Нийт {recipients.length} гишүүнд хариуцуулна</p>
+      <p className="font-semibold">{labels.total?.(recipients.length) ?? `Нийт ${recipients.length} гишүүнд хариуцуулна`}</p>
       <p className="mt-1 break-words text-xs">{recipients.map(userName).join(', ') || 'Хэлтэс эсвэл гишүүдээ сонгоно уу.'}</p>
     </div>
     {(selectedUserIds.length > 0 || selectedDepartmentIds.length > 0) && <button type="button" className="text-sm font-medium text-brand hover:underline" onClick={() => { onUsersChange([]); onDepartmentsChange([]) }}>Сонголтыг цэвэрлэх</button>}
