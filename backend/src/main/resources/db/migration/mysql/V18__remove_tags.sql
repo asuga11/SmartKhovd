@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS job_tags;
+DROP TABLE IF EXISTS tags;
+ALTER TABLE activity_logs DROP COLUMN tag_id;

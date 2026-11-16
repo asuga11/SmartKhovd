@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+!ajil/.env.development
+!ajil/.env.production
+**/node_modules/
+**/target/
+**/dist/
+**/uploads/
+/output/
+**/hs_err_pid*.log
+**/replay_pid*.log
+**/.ui-review.*

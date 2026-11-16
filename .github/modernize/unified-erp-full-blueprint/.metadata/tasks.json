@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Dependency-ordered implementation tasks for the full Unified ERP modernization.",
+  "tasks": [
+    {
+      "type": "setupBaseline",
+      "id": "001-setup-unified-erp-baseline",
+      "description": "Capture the frozen backend and frontend behavior baseline.",
+      "requirements": "Snapshot the existing backend and frontend behavior, configuration, API contracts, build state, and external dependencies before implementation. Record current jobs, requests, departments, users, workspace switching, authentication, refresh, file operations, and activity behavior so modernization can preserve them.",
+      "snapshotFolder": "backend",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "002-tenant-schema-migrations",
+      "description": "Complete tenant-owned schema integrity and forward-only Flyway migrations.",
+      "reason": "Tenant isolation and schema correctness are prerequisites for every identity, workspace, ERP, and security change.",
+      "requirements": "Addresses assessment database/migration findings and blueprint core ERD requirements: add tenant_id to every tenant-owned legacy and ERP table, define NOT NULL/FK/index/check/composite-key rules, tenant-scoped uniqueness, parent tenant relationships, module/subscription settings, audit tables, and the blueprint core schema extensions. Preserve legacy data with validated, forward-only migrations and use Hibernate ddl-auto=validate. Keep tenant-independent tables tenant-free.",
+      "dependencies": ["001-setup-unified-erp-baseline"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "003-critical-tenant-enforcement",
+      "description": "Enforce tenant boundaries across all existing backend services, repositories, caches, jobs, and files.",
+      "reason": "The assessment confirms legacy jobs, requests, departments, tags, files, and activity-log data lack consistent tenant scope.",
+      "requirements": "Addresses tenant isolation and legacy modularity findings plus blueprint tenant isolation rules: require explicit tenant scope on every tenant-owned service/repository operation; remove global find-by-ID access to tenant resources; validate resource ownership before reads, updates, and deletes; prevent IDOR with consistent 404/403 behavior; clear tenant context after every request; isolate parent organizations from child clubs absent explicit delegation; scope Redis keys and background work; add audited cross-tenant Super Admin flow; and preserve existing behavior where already tenant-safe.",
+      "dependencies": ["002-tenant-schema-migrations"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "004-spring-framework-and-build-modernization",
+      "description": "Modernize the Spring/Java build while preserving Java 21 behavior.",
+      "reason": "Assessment findings flag Spring Boot/Spring framework support and local build compatibility.",
+      "requirements": "Addresses Spring Boot End of OSS Support, Spring Framework support, Jakarta/database compatibility, Java runtime, restricted configuration, and build findings. Upgrade to an actively supported Spring Boot/Spring Framework generation compatible with Java 21, update deprecated APIs and dependencies, validate Jakarta/JPA compatibility, and keep Maven Wrapper builds reproducible.",
+      "dependencies": ["003-critical-tenant-enforcement"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "005-auth-identity-security-lifecycle",
+      "description": "Complete secure registration, login, logout, JWT, refresh rotation, and identity lifecycle.",
+      "reason": "Authentication is dependent on tenant and schema foundations and is required before workspace and module authorization.",
+      "requirements": "Addresses auth migration and local credential findings plus the blueprint security lifecycle: active-user login, BCrypt/Argon2 password hashing, duplicate-email registration rules, short-lived access tokens, refresh-token rotation/revoke, hashed refresh and invitation tokens, JWT signature/issuer/audience/expiry validation, user status checks, account enumeration and brute-force protection, forgot/reset and invitation flows, and no production secrets in source or stack traces.",
+      "dependencies": ["004-spring-framework-and-build-modernization"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "006-tenant-workspace-membership",
+      "description": "Complete organization, club, membership, workspace selection, and workspace switching.",
+      "reason": "Workspace and tenant-context behavior must be enforced before workspace permissions and ERP modules.",
+      "requirements": "Complete organization and club registration/profile flows, independent and parent-linked clubs, owner membership and initial role creation, ACTIVE membership validation, workspace listing and switching, tenant context creation, request membership validation, parent-club delegation rules, invitations, and workspace membership status handling without changing existing behavior.",
+      "dependencies": ["005-auth-identity-security-lifecycle"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "007-role-permission-rbac",
+      "description": "Implement role bundles, granular permissions, module gates, and endpoint authorization.",
+      "reason": "Roles alone are insufficient; permissions and active modules must be enforced on every workspace API.",
+      "requirements": "Complete system and tenant roles, permission catalog and role-permission mappings, blueprint platform/organization/club/HR/finance/project/member role coverage, custom tenant roles, method-level authorization, PermissionEvaluator helpers, active tenant-module enforcement, and permission checks for every resource operation. Role changes must invalidate stale authorization behavior and must not grant parent access by membership alone.",
+      "dependencies": ["006-tenant-workspace-membership"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "008-api-platform-foundation",
+      "description": "Complete standard API responses, validation, pagination, audit, OpenAPI, and error handling.",
+      "requirements": "Implement a consistent JSON response envelope, page/size/sort/filter support, validation and mass-assignment protection, correlation/request IDs, production-safe errors, audit events that exclude passwords/tokens/secrets/sensitive payloads, and complete Swagger/OpenAPI documentation for authentication, workspaces, modules, ERP APIs, and security constraints.",
+      "dependencies": ["007-role-permission-rbac"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "009-frontend-typescript-alignment",
+      "description": "Align the React/Vite frontend with the blueprint TypeScript and shadcn/ui architecture.",
+      "reason": "Frontend assessment finds JavaScript-only source, missing shadcn, providers, typed contracts, module folders, and application tests.",
+      "requirements": "Addresses frontend dependency and structure findings: complete React/Vite/TypeScript setup, Tailwind v4 and shadcn/ui component foundations, app providers, typed API/auth/tenant/permission models, route/layout/module folders, environment-driven API configuration, remove hardcoded public server fallbacks, and preserve existing visible behavior while migrating source incrementally.",
+      "dependencies": ["008-api-platform-foundation"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "010-frontend-auth-workspace-navigation",
+      "description": "Complete frontend auth, workspace, route guards, and module/permission-aware navigation.",
+      "requirements": "Align login/register/forgot-password UX and loading/error states, workspace selection and switching, active-module dashboards, route guards, provider state, sidebar filtering, session policy, refresh-token behavior, and stale workspace-cache prevention. Keep backend permissions as the security boundary.",
+      "dependencies": ["009-frontend-typescript-alignment"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "011-frontend-api-integration-platform",
+      "description": "Align frontend API contracts with all platform, workspace, and ERP endpoints.",
+      "requirements": "Complete typed API integration for authentication, organizations/clubs, members, roles/permissions, modules/subscriptions/settings, standard pagination/filter/error handling, file operations, workspace switching, refresh retry, and correlation/error feedback. Keep workspace headers scoped to authenticated tenant operations and never expose backend-only authorization assumptions.",
+      "dependencies": ["010-frontend-auth-workspace-navigation"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "012-erp-organization-club-platform",
+      "description": "Complete platform administration, organization, club, module, subscription, and tenant settings capabilities.",
+      "requirements": "Implement platform routes and audited system-level actions, organization and independent/parent-linked club lifecycle, tenant profiles/settings/branches, module catalog and tenant enable/disable, subscription/plan behavior, platform dashboards, organization and club management UI, and delegated child-club access only when explicitly permitted.",
+      "dependencies": ["011-frontend-api-integration-platform"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "013-erp-hr-module",
+      "description": "Complete the tenant-scoped HR module and employee workflows.",
+      "requirements": "Implement employees, departments, positions, attendance, onboarding/lifecycle, reporting/export, role-appropriate UI, tenant-scoped unique keys and relationships, validation, audit events, and integration with existing jobs, requests, users, and workspace members without changing existing behavior.",
+      "dependencies": ["012-erp-organization-club-platform"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "014-erp-finance-module",
+      "description": "Complete the tenant-scoped finance ledger, transactions, budgets, and reports.",
+      "requirements": "Implement accounts, categories, budgets, double-entry ledger behavior, transaction workflow, currencies, tax where required, approval/void/reversal behavior and audit trail, no financial hard deletes, DECIMAL-only monetary storage, tenant-safe reconciliation/reporting, and complete finance UI/API integration.",
+      "dependencies": ["013-erp-hr-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "015-erp-project-module",
+      "description": "Complete projects, tasks, comments, assignments, and project reporting.",
+      "requirements": "Implement tenant-scoped projects/tasks/comments, statuses, dependencies/assignees, workspace visibility, project dashboards, filtering/pagination, audit behavior, and frontend routes/API integration while preserving existing job/request and project-related behavior.",
+      "dependencies": ["014-erp-finance-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "016-erp-inventory-module",
+      "description": "Complete inventory products, warehouses, stock movements, and reports.",
+      "requirements": "Implement tenant-scoped products, categories, warehouses, opening/current stock, stock movements, adjustments, audit/reversal rules, inventory reports, validation, and complete frontend/API integration. Prevent cross-tenant warehouse/product access and avoid negative or incorrect movements where prohibited by business rules.",
+      "dependencies": ["015-erp-project-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "017-erp-document-module",
+      "description": "Complete document storage, versions, permissions, upload/download, and secure content handling.",
+      "requirements": "Addresses local file-system and cloud-storage assessment findings: implement tenant-scoped documents, versions, document permissions, object/file storage abstraction, environment-managed storage, MIME/content and size validation, executable blocking and protected serving, retention metadata, audit events, and frontend upload/download integration.",
+      "dependencies": ["016-erp-inventory-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "018-erp-event-notification-report-module",
+      "description": "Complete events, registrations, attendance, notifications, and reporting.",
+      "requirements": "Implement tenant-scoped events, capacity/status rules, registrations, attendance, notification delivery/read state, reports and exports, dashboard metrics, audit/history, email/integration hooks where configured, and complete frontend/API integration without exposing cross-tenant data.",
+      "dependencies": ["017-erp-document-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "transform",
+      "id": "019-production-hardening-observability",
+      "description": "Complete production security, configuration, storage, observability, and operational hardening.",
+      "reason": "Production hardening follows functional isolation and module delivery and precedes final validation and deployment.",
+      "requirements": "Addresses restricted configuration, credentials, localhost, hardcoded URL, file storage, database, logging, security checklist, and deployment findings: externalize runtime/config/secrets; add environment/profile separation, CORS allowlists, TLS termination, secure cookies if used plus CSRF controls, rate limiting, database least privilege, Actuator health/readiness/liveness and metrics, correlation logging, console structured logs, distributed cache/file settings, backup encryption/retention/restore procedures, safe production errors, dependency/security controls, SAST/DAST readiness, and no internal details in responses.",
+      "dependencies": ["018-erp-event-notification-report-module"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "security",
+      "id": "020-dependency-cve-remediation",
+      "description": "Scan and remediate known dependency vulnerabilities across backend and frontend.",
+      "reason": "Security remediation is mandatory before containerization and deployment.",
+      "requirements": "Scan Maven/npm dependency graphs for known CVEs and direct/high-severity risks, upgrade to minimum patched versions, document major-version breaks, verify backend/frontend builds, rerun unit and integration suites, and provide final remediation evidence. Include dependency scanning and patch-process configuration for CI.",
+      "dependencies": ["019-production-hardening-observability"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "integrationTest",
+      "id": "021-full-integration-and-tenant-validation",
+      "description": "Build integration tests and run full post-modernization verification.",
+      "reason": "Tenant isolation, behavioral preservation, and every ERP module converge at the integration gate.",
+      "requirements": "Run backend/frontend builds and unit tests plus cross-tenant integration tests. Verify Tenant A cannot read/update/delete Tenant B resources through URL/ID manipulation; workspace switching clears cached tenant data; stale tokens do not preserve removed permissions; parent organizations cannot implicitly access child clubs; background jobs and scheduled work use explicit tenant context; files and caches remain tenant-safe; module and permission gates are enforced; financial reversals/audit and core workflows remain correct; and existing jobs, requests, departments, auth, workspace, and file behavior is preserved.",
+      "dependencies": [
+        "001-setup-unified-erp-baseline",
+        "002-tenant-schema-migrations",
+        "003-critical-tenant-enforcement",
+        "004-spring-framework-and-build-modernization",
+        "005-auth-identity-security-lifecycle",
+        "006-tenant-workspace-membership",
+        "007-role-permission-rbac",
+        "008-api-platform-foundation",
+        "009-frontend-typescript-alignment",
+        "010-frontend-auth-workspace-navigation",
+        "011-frontend-api-integration-platform",
+        "012-erp-organization-club-platform",
+        "013-erp-hr-module",
+        "014-erp-finance-module",
+        "015-erp-project-module",
+        "016-erp-inventory-module",
+        "017-erp-document-module",
+        "018-erp-event-notification-report-module",
+        "019-production-hardening-observability",
+        "020-dependency-cve-remediation"
+      ],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "true", "passUnitTests": "true"}
+    },
+    {
+      "type": "containerization",
+      "id": "022-containerize-unified-erp",
+      "description": "Complete production container images and Nginx/TLS-ready runtime configuration.",
+      "requirements": "Complete backend/frontend Dockerfiles, compose/profile separation, health checks, non-root/runtime least privilege where practical, environment injection, persistent data/storage separation, MySQL migration startup policy, Nginx API/files proxy behavior, HTTPS/TLS and upload limits, and Azure-container readiness. Preserve local developer startup.",
+      "dockerfilePath": "backend/Dockerfile; ajil/Dockerfile",
+      "dependencies": ["021-full-integration-and-tenant-validation"],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "false", "passUnitTests": "true"}
+    },
+    {
+      "type": "infrastructure",
+      "id": "023-azure-deployment-infrastructure",
+      "description": "Generate deployment infrastructure for the selected Azure container target.",
+      "reason": "Assessment targets Azure Container Apps, App Service, and AKS; deployment readiness requires one explicit infrastructure definition.",
+      "requirements": "Generate infrastructure-as-code for an Azure container deployment using environment/profile separation, managed identity-capable service configuration, managed MySQL or compatible database configuration, network/TLS/health settings, secrets, logs, metrics, cache/object storage where required, and least-privilege application access. Do not store resource IDs, subscriptions, or connection strings in tasks.json.",
+      "dependencies": ["022-containerize-unified-erp"],
+      "iacType": "bicep",
+      "provision": false,
+      "skills": [{"name": "infrastructure-bicep-generation", "location": "builtin"}],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "false", "passUnitTests": "true"}
+    },
+    {
+      "type": "deployment",
+      "id": "024-deployment-readiness-ci-cd",
+      "description": "Create deployment, CI/CD, backup/restore, smoke, and rollback readiness evidence.",
+      "reason": "Deployment readiness is the final phase after functional validation and infrastructure preparation.",
+      "requirements": "Prepare Azure Container Apps deployment configuration, CI/CD build/test/security/tenant-isolation gates, migration validation, environment promotion, secrets and managed identity setup, smoke checks, backup and restore drill, tenant-isolation evidence, rollback procedure, monitoring/alerts, and deployment documentation. Provisioning remains headless-plan-only unless separately authorized at execution time.",
+      "dependencies": ["023-azure-deployment-infrastructure"],
+      "targetAzureService": "Azure Container Apps",
+      "resourceStatus": "create-new-or-document-existing",
+      "deploymentTool": "bicep",
+      "skills": [{"name": "azcli-containerapp-deploy", "location": "builtin"}],
+      "successCriteria": {"passBuild": "true", "generateNewUnitTests": "false", "passUnitTests": "true"}
+    }
+  ],
+  "metadata": {
+    "planName": "unified-erp-full-blueprint",
+    "projectName": "Unified ERP",
+    "language": "java",
+    "createdAt": "2026-11-01T18:48:02.176+07:00",
+    "version": "1.0"
+  }
+}

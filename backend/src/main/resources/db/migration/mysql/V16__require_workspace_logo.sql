@@ -1,0 +1,1 @@
+ALTER TABLE ten_tenants ADD COLUMN logo_url VARCHAR(1000) NOT NULL DEFAULT '';

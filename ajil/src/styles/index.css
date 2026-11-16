@@ -1,0 +1,225 @@
+@import "tailwindcss";
+
+@theme {
+  /* ── Брэнд ─────────────────────────────────── */
+  --color-brand:        #2454F5;  /* Action/Primary */
+  --color-brand-hover:  #1D4ED8;
+  --color-brand-active: #1E40AF;
+  --color-brand-soft:   #EFF6FF;
+
+  /* ── Text ──────────────────────────────────── */
+  --color-ink:          #172454;
+  --color-ink-muted:    #475569;
+  --color-ink-subtle:   #94A3B8;
+
+  /* ── Surface ───────────────────────────────── */
+  --color-app:          #F4F7FD;  /* App Background */
+  --color-surface:      #FFFFFF;
+  --color-surface-2:    #F1F5F9;
+  --color-divider:      #E6ECF7;  /* Borders/Dividers */
+  --color-slate-400:    #7D8AA5;
+  --color-slate-500:    #647493;
+  --color-slate-600:    #52617F;
+  --color-slate-700:    #354568;
+  --color-slate-800:    #233454;
+  --color-slate-900:    #172454;
+  --color-divider-strong: #CBD5E1;
+
+  /* ── Navy (sidebar / header) ───────────────── */
+  --color-navy:         #0F172A;
+  --color-navy-soft:    #1E293B;  /* header-т зориулсан зөөлөн хувилбар */
+
+  /* ── Төлөв ──────────────────────────────────── */
+  --color-success:      #008571;
+  --color-success-soft: #E4F8F2;
+  --color-warning:      #D97706;
+  --color-warning-soft: #FFFBEB;
+  --color-danger:       #DC2626;
+  --color-danger-hover: #B91C1C;
+  --color-danger-soft:  #FEF2F2;
+  --color-info:         #2563EB;
+  --color-info-soft:    #EFF6FF;
+
+  /* ── Font ──────────────────────────────────── */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+
+  /* ── Radius / Shadow ───────────────────────── */
+  --radius-sm: 0.5rem;
+  --radius:    0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+
+  --shadow-card:  0 5px 20px rgb(33 70 143 / .04);
+  --shadow-pop:   0 24px 70px -30px rgb(30 64 175 / .28);
+  --shadow-focus: 0 0 0 4px rgb(37 99 235 / .15);
+}
+
+/* ── Суурь ───────────────────────────────────────── */
+* { -webkit-tap-highlight-color: transparent; }
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+  scrollbar-color: #CBD5E1 var(--color-app);
+  scrollbar-width: thin;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  @apply min-h-dvh text-ink antialiased;
+  background-color: var(--color-app);
+  font-feature-settings: "ss01" on, "cv11" on, "calt" on;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+}
+
+:where(main, section, article, form, fieldset, dl) { min-width: 0; }
+img, video { max-width: 100%; }
+
+@layer base {
+  button, input, select, textarea { font: inherit; color: inherit; }
+}
+button, input, select, textarea, a { @apply transition-colors duration-150; }
+
+:focus { outline: none; }
+:focus-visible {
+  @apply outline-none ring-2 ring-brand/40 ring-offset-2 ring-offset-white;
+}
+button:disabled, input:disabled, select:disabled, textarea:disabled { @apply cursor-not-allowed; }
+::selection { @apply bg-blue-100 text-blue-950; }
+
+.skip-link { @apply sr-only; }
+.skip-link:focus-visible {
+  @apply not-sr-only fixed left-4 top-4 z-50 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-lg;
+}
+
+/* ── Скроллбар ───────────────────────────────────── */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-app); }
+::-webkit-scrollbar-thumb {
+  border: 2px solid var(--color-app);
+  border-radius: 999px;
+  background: #CBD5E1;
+  transition: background-color .15s ease;
+}
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+::-webkit-scrollbar-corner { background: var(--color-app); }
+
+/* ── Форм ────────────────────────────────────────── */
+.input {
+  @apply min-h-11 w-full rounded-xl border border-divider bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-[0_1px_2px_rgb(15_23_42_/_0.04)] outline-none;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  min-width: 0;
+  max-width: 100%;
+}
+.input.has-leading-icon { padding-left: 2.75rem !important; }
+.input::placeholder { @apply text-slate-400; }
+.input:hover:not(:disabled):not(:focus) { @apply border-slate-300; }
+.input:focus { @apply border-brand shadow-sm; box-shadow: var(--shadow-focus); }
+.input:disabled { @apply cursor-not-allowed bg-slate-100 text-slate-500; }
+.input[aria-invalid="true"] { @apply border-danger; box-shadow: 0 0 0 4px rgb(220 38 38 / .12); }
+textarea.input { @apply min-h-24 leading-6 resize-y; }
+
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-ink);
+  box-shadow: 0 0 0 1000px #fff inset, var(--shadow-focus);
+  transition: background-color 9999s ease-out;
+}
+
+input[type="file"].input { @apply cursor-pointer bg-slate-50/80; }
+input[type="file"].input::file-selector-button {
+  @apply mr-3 rounded-lg border-0 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-brand;
+  transition: background-color .16s ease;
+}
+input[type="file"].input:hover:not(:disabled)::file-selector-button { @apply bg-blue-100; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-brand); }
+
+/* ── Товчлуурууд ─────────────────────────────────── */
+.btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white;
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.btn:hover:not(:disabled) {
+  @apply bg-brand-hover;
+  box-shadow: 0 2px 8px -4px rgb(30 64 175 / .45), 0 0 0 4px rgb(37 99 235 / .08);
+}
+.btn:active:not(:disabled) { @apply bg-brand-active; }
+.btn:disabled { @apply cursor-not-allowed opacity-50 shadow-none; }
+
+.btn-ghost {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-divider bg-white px-4 py-2 text-sm font-semibold text-slate-700;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.btn-ghost:hover:not(:disabled) {
+  @apply border-slate-300 bg-slate-50;
+  box-shadow: 0 2px 8px -4px rgb(15 23 42 / .12);
+}
+.btn-ghost:active:not(:disabled) { @apply bg-slate-100; }
+.btn-ghost:disabled { @apply cursor-not-allowed opacity-50; }
+
+.btn-danger {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-white;
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.btn-danger:hover:not(:disabled) {
+  @apply bg-danger-hover;
+  box-shadow: 0 2px 8px -4px rgb(185 28 28 / .45), 0 0 0 4px rgb(220 38 38 / .08);
+}
+.btn-danger:active:not(:disabled) { background-color: #991B1B; }
+.btn-danger:disabled { @apply cursor-not-allowed opacity-50 shadow-none; }
+
+.btn-sm { @apply min-h-9 px-3 py-1.5 text-xs; }
+.btn-lg { @apply min-h-12 px-5 py-3 text-base; }
+.btn-icon { @apply min-h-11 w-11 px-0; }
+
+/* ── Card ────────────────────────────────────────── */
+.card {
+  @apply rounded-2xl border border-divider bg-white p-4 sm:p-5;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Текст ───────────────────────────────────────── */
+.eyebrow { @apply text-[11px] font-bold uppercase tracking-[.12em] text-slate-500; }
+
+/* ── Badge ───────────────────────────────────────── */
+.badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium; }
+.badge-brand   { @apply bg-brand-soft   text-brand; }
+.badge-success { @apply bg-success-soft text-success; }
+.badge-warning { @apply bg-warning-soft text-warning; }
+.badge-danger  { @apply bg-danger-soft  text-danger; }
+.badge-info    { @apply bg-info-soft    text-info; }
+
+.divider  { @apply h-px w-full bg-divider; }
+.skeleton { @apply animate-pulse rounded-lg bg-slate-200/70; }
+
+/* ── Хөдөлгөөн багасгах ─────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ── Хэвлэх ─────────────────────────────────────── */
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .card { box-shadow: none; border-color: #cbd5e1; }
+}
+
+@media (max-width: 639px) {
+  .input { font-size: 16px; }
+  .btn-sm { min-height: 44px; }
+  .btn, .btn-ghost, .btn-danger { white-space: normal; text-align: center; }
+}
+
