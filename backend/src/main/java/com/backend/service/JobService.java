@@ -102,6 +102,15 @@ public class JobService {
 
     @Transactional
     public Res create(CreateReq req, Long actorId) {
+        return create(req, actorId, null, Boolean.TRUE.equals(req.getIsImportant()));
+    }
+
+    @Transactional
+    public Res createPlanned(CreateReq req, Long actorId, Long planId, boolean important) {
+        return create(req, actorId, planId, important);
+    }
+
+    private Res create(CreateReq req, Long actorId, Long planId, boolean important) {
         Long tenantId = TenantContextHolder.requireTenantId();
         String code = generateJobCode();
 
@@ -124,6 +133,7 @@ public class JobService {
         Job j = Job.builder()
                 .tenantId(tenantId)
                 .jobCode(code).requestId(req.getRequestId())
+                .workPlanId(planId).planImportant(important)
                 .title(req.getTitle()).description(req.getDescription())
                 .createdBy(actorId).assignedTo(req.getAssignedTo())
                 .isPublic(Boolean.TRUE.equals(req.getIsPublic()))
@@ -308,6 +318,7 @@ public class JobService {
                 .departmentId(j.getDepartment() != null ? j.getDepartment().getId() : null)
                 .departmentCode(j.getDepartment() != null ? j.getDepartment().getCode() : null)
                 .departmentName(j.getDepartment() != null ? j.getDepartment().getName() : null)
+                .workPlanId(j.getWorkPlanId()).isImportant(Boolean.TRUE.equals(j.getPlanImportant()))
                 .build();
     }
 }

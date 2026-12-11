@@ -21,6 +21,7 @@ public class JobDtos {
         private Long assignedTo;
         private Boolean isPublic;
         private LocalDate dueDate;
+        private Boolean isImportant;
     }
 
     public record BulkCreateReq(
@@ -74,5 +75,7 @@ public class JobDtos {
         private Long departmentId;
         private String departmentCode;
         private String departmentName;
+        private Long workPlanId;
+        private Boolean isImportant;
     }
 }

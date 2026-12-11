@@ -78,6 +78,8 @@ Organization oversight requires an active membership with DIRECTOR role or ORG_O
 | GET | `/jobs/assignees` | Active tenant members; DIRECTOR/SUPPORTER |
 | POST | `/jobs` | Create, optionally assign in the same transaction; DIRECTOR/SUPPORTER |
 | POST | `/jobs/bulk` | Create one independent job per distinct active recipient; body `{job, assignedUserIds, assignedDepartmentIds}`; DIRECTOR/SUPPORTER; departments require DEPARTMENTS; up to 500 recipients; all jobs are created in one transaction |
+| GET | `/work-plans` | List saved plans and their tenant-scoped jobs; DIRECTOR/SUPPORTER |
+| POST | `/work-plans` | Create a titled plan with 1–30 jobs in one transaction; DIRECTOR/SUPPORTER; each job can have a due date, work category, assignee, and important flag |
 | PATCH | `/jobs/{id}/assign` | Assign a new, unaccepted job; DIRECTOR/SUPPORTER |
 | PATCH | `/jobs/{id}/accept`, `/jobs/{id}/status` | Assigned member accepts/updates; status requires acceptance |
 | PATCH | `/jobs/{id}/confirm` | Confirm completed job; DIRECTOR |

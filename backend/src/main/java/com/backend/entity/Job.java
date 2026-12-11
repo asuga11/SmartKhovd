@@ -22,6 +22,13 @@ public class Job {
     @Column(name = "request_id")
     private Long requestId;
 
+    @Column(name = "work_plan_id")
+    private Long workPlanId;
+
+    @Column(name = "plan_important", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean planImportant = false;
+
     @Column(nullable = false, length = 200)
     private String title;
 

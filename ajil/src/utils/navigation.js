@@ -44,6 +44,9 @@ export const navFor = (role, membershipRole, isPlatformAdmin = false, workspaceT
   if (hasFeature(moduleCodes, 'REPORTS')) items.splice(items.length - 1, 0, ['reports', 'Тайлан', 'dl'])
   if (Array.isArray(moduleCodes) && hasFeature(moduleCodes, 'MEETINGS')) items.splice(items.length - 1, 0, ['meetings', 'Хурал', 'calendar'])
   items.splice(1, 0, ['organization-departments', 'Хэлтсүүд', 'tasks'])
+  if (role === 'director' || role === 'supporter') {
+    items.splice(Math.max(1, items.findIndex(([key]) => key === 'tasks') + 1), 0, ['work-plans', 'Төлөвлөгөө', 'calendar'])
+  }
 
   if (canManageMembers(role, membershipRole, isPlatformAdmin)) {
     const extras = [['members', 'Гишүүд', 'users']]
@@ -52,7 +55,7 @@ export const navFor = (role, membershipRole, isPlatformAdmin = false, workspaceT
     items.splice(insertAt, 0, ...extras)
   }
 
-  const features = { tasks: 'JOBS', hist: 'JOBS', req: 'REQUESTS', members: 'MEMBERS', 'organization-departments': 'DEPARTMENTS', 'organization-overview': 'REPORTS' }
+  const features = { tasks: 'JOBS', hist: 'JOBS', 'work-plans': 'JOBS', req: 'REQUESTS', members: 'MEMBERS', 'organization-departments': 'DEPARTMENTS', 'organization-overview': 'REPORTS' }
   return items.filter(([key]) => !features[key] || hasFeature(moduleCodes, features[key]))
     .map(item => item[0] === 'home' && !hasFeature(moduleCodes, 'REPORTS') ? ['home', 'Эхлэл', item[2]] : item)
 }
@@ -63,6 +66,7 @@ export const titlesFor = role => ({
   reports: ['Тайлан', 'Хугацаа, төлөвөөр шүүж тайлангаа шалган татна.'],
   home: ['Ажлын тойм', 'Өдөр тутмын ажил, хүсэлт болон гүйцэтгэлээ эндээс хянана.'],
   tasks: [role === 'moderator' ? 'Ажлын ангилал' : role === 'director' ? 'Ажлын хяналт' : 'Миний ажлууд', role === 'moderator' ? 'Ангиллыг эндээс удирдана.' : 'Ажлын код, нэр болон бүртгэсэн огноогоор хайна.'],
+  'work-plans': ['Ажлын төлөвлөгөө', 'Төлөвлөсөн ажлуудаа хариуцах хүн, хугацаатай нь үүсгэнэ.'],
   req: ['Хүсэлт', role === 'director' ? 'Ирсэн хүсэлтэд сэтгэгдэл үлдээж, зөвшөөрнө.' : 'Удирдлагад хүсэлт илгээж, хариуг нь харна.'],
   hist: ['Хийсэн ажлын түүх', 'Дууссан ажлууд.'], users: ['Хэрэглэгч', 'Хэрэглэгч үүсгэх, мэдээллийг засах.'], catalog: ['Нэгжүүд', 'Байгууллага, клуб үүсгэж гишүүнчлэлээ удирдана.'], me: ['Профайл', 'Таны хувийн мэдээлэл.'],
   members: ['Гишүүд', 'Өөрийн байгууллага, клубийн гишүүдийн мэдээлэл, эрх болон харьяаллыг удирдана.'],

@@ -72,6 +72,16 @@ test('organization oversight is available to organization managers and absent fo
   assert.equal(navFor('director', 'CLUB_OWNER', false, 'CLUB').some(item => item[0] === 'organization-overview'), false)
 })
 
+test('work plans are shown only to work roles allowed to create jobs', () => {
+  for (const role of ['director', 'supporter']) {
+    assert.equal(navFor(role, 'ORG_MEMBER', false, 'ORGANIZATION', ['JOBS']).some(([key]) => key === 'work-plans'), true)
+  }
+  for (const [role, membership] of [['worker', 'ORG_OWNER'], ['worker', 'ORG_ADMIN'], ['moderator', 'CLUB_OWNER']]) {
+    assert.equal(navFor(role, membership, false, 'ORGANIZATION', ['JOBS']).some(([key]) => key === 'work-plans'), false)
+  }
+  assert.equal(navFor('director', 'ORG_MEMBER', false, 'ORGANIZATION', ['REQUESTS']).some(([key]) => key === 'work-plans'), false)
+})
+
 test('all ERP users see one Departments entry instead of Organizations', () => {
   for (const type of ['ORGANIZATION', 'CLUB']) {
     const prefix = type === 'CLUB' ? 'CLUB' : 'ORG'
