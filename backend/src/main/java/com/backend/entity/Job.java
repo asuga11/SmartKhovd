@@ -25,7 +25,7 @@ public class Job {
     @Column(name = "work_plan_id")
     private Long workPlanId;
 
-    @Column(name = "plan_important", nullable = false)
+    @Column(name = "plan_important", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private Boolean planImportant = false;
 
