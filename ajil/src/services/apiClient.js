@@ -218,6 +218,8 @@ const normalizeJob = raw => {
     accepted: Boolean(raw.accepted ?? raw.isAccepted ?? raw.acceptedAt) || ['progress', 'in_progress', 'active', 'accepted'].includes(String(raw.status || '').toLowerCase()),
     confirmed: Boolean(raw.confirmed ?? raw.isConfirmed ?? raw.confirmedAt),
     isPublic: raw.isPublic === true,
+    workPlanId: raw.workPlanId ?? null,
+    isImportant: raw.isImportant === true,
     files: (Array.isArray(raw.files) ? raw.files : []).map(normalizeFile),
   }
 }
@@ -404,6 +406,21 @@ export const api = {
       throw new Error('Хариуцах хэлтэс, гишүүдийн сонголт буруу байна.')
     if (!assignedUserIds.length && !assignedDepartmentIds.length) throw new Error('Хариуцах хэлтэс эсвэл гишүүдээ сонгоно уу.')
     return list(await req('/jobs/bulk', { method: 'POST', body: { job: jobCreateBody(body), assignedUserIds, assignedDepartmentIds } })).map(normalizeJob)
+  },
+  workPlans: async () => list(await req('/work-plans')).map(plan => ({ ...plan, tasks: list(plan.tasks).map(normalizeJob) })),
+  createWorkPlan: async body => {
+    const result = await req('/work-plans', { method: 'POST', body: {
+      title: String(body.title || '').trim(),
+      tasks: (body.tasks || []).map(task => ({
+        title: String(task.title || '').trim(),
+        ...(String(task.desc || '').trim() ? { description: String(task.desc).trim() } : {}),
+        ...(task.departmentId ? { departmentId: Number(task.departmentId) } : {}),
+        ...(task.assignedTo ? { assignedTo: Number(task.assignedTo) } : {}),
+        ...(task.dueDate ? { dueDate: task.dueDate } : {}),
+        isImportant: task.isImportant === true,
+      })),
+    } })
+    return { ...result, tasks: list(result?.tasks).map(normalizeJob) }
   },
   assignJob: (id, assignedTo) => {
     const userId = Number(assignedTo)

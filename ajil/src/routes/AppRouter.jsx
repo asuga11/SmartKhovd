@@ -23,6 +23,9 @@ import { workspaceIdentity } from '../utils/workspaceIdentity.js'
 import NotificationsPage from '../pages/workspace/NotificationsPage.jsx'
 import ReportExportPage from '../pages/workspace/ReportExportPage.jsx'
 import MeetingsPage, { MeetingCheckInPage } from '../pages/workspace/MeetingsPage.jsx'
+import WorkPlanPage from '../pages/workspace/WorkPlanPage.jsx'
+import { workPlanService } from '../services/workPlanService.js'
+import { fileService } from '../services/fileService.js'
 
 const AdminApp = lazy(() => import('../pages/admin/AdminApp.jsx'))
 const WORKSPACE_MEMBER_TABS = new Set(['members', 'organization-overview'])
@@ -246,6 +249,7 @@ export default function App() {
     if (tab === 'meetings' && activeWorkspace?.moduleCodes?.includes('MEETINGS')) return <MeetingsPage key={activeWorkspaceId} workspaceId={activeWorkspaceId} canManage={canManageWorkspace} userId={me.id} onEditingMinutesChange={trackMeetingMinutesEditing} />
     if (tab === 'organization-overview') return <OrganizationOverviewPage key={activeWorkspaceId} workspace={activeWorkspace} canManage={canManageWorkspace} go={go} onOpenJob={async job => { const full = await d.loadJob(job.id); if (full) openJob(full) }} />
     if (tab === 'organization-departments') return <OrganizationDepartmentsPage key={activeWorkspaceId} workspace={activeWorkspace} canManage={canManageWorkspace} />
+    if (tab === 'work-plans') return <WorkPlanPage key={activeWorkspaceId} users={d.assignees} departments={d.departments} onLoadPlans={workPlanService.list} onCreatePlan={workPlanService.create} onUploadFile={fileService.uploadToJob} onOpenJob={openJob} />
     if (tab === 'home') return <DashboardPage readOnlyJobs={!hasFeature(activeWorkspace?.moduleCodes, 'JOBS')} readOnlyRequests={!hasFeature(activeWorkspace?.moduleCodes, 'REQUESTS')} me={me} tasks={d.tasks} requests={d.requests} go={go} onOpen={openJob} onFilterTasks={status => { go('tasks'); setWorkSection('jobs'); setTaskFilter(status) }} />
     if (tab === 'me') return <div className="w-full min-w-0"><ProfileCard me={me} workspace={activeWorkspace} employment={employment} onLogout={logout} /></div>
     if (tab === 'members') return <MembersPage key={activeWorkspaceId} workspaceId={activeWorkspaceId} workspace={activeWorkspace} me={me} />

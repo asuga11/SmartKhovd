@@ -14,6 +14,8 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     Optional<Job> findForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "department")
     List<Job> findAllByTenantId(Long tenantId);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "department")
+    List<Job> findAllByWorkPlanIdAndTenantIdOrderByDueDateAscIdAsc(Long workPlanId, Long tenantId);
     Optional<Job> findByIdAndTenantId(Long id, Long tenantId);
     Optional<Job> findByJobCodeAndTenantId(String jobCode, Long tenantId);
     Optional<Job> findFirstByRequestIdAndTenantId(Long requestId, Long tenantId);
